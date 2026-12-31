@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schachtrainer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schachtrainer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#8e2c27">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#1d1210;--soft:#f6ece8;--mut:#6d5450;--red:#8e2c27;--act:#1b55cf;--on:#fff;--l:#f3e6db;--d:#b0594f}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1211;--ink:#f8eeea;--soft:#2d1e1c;--mut:#c4aaa4;--act:#7fa8ff;--on:#0c1733}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Familjen Grotesk',system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:var(--soft);font-weight:600;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--act);color:var(--on)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+header div{max-width:1040px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:24px;line-height:1.1}
+header button{background:#fff;color:#7a211d}
+main{max-width:1040px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.side{padding:12px 16px;display:grid;gap:14px;align-content:start}
+@media(min-width:740px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;padding:16px 0 24px 16px}#boardwrap{position:sticky;top:16px}}
+@media(min-width:740px) and (max-width:960px){.two{grid-template-columns:minmax(0,1fr)!important}}
+#boardwrap{align-self:start;display:grid;grid-template-columns:12px minmax(0,1fr)}
+#bar{background:#2a1a18;position:relative;overflow:hidden}
+#bar i{position:absolute;inset:auto 0 0 0;height:50%;background:#fbf4ee;transition:height .4s}
+#bar.flip i{inset:0 0 auto 0}
+#board{position:relative;aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.sq{position:relative;background:var(--l)}.sq.dk{background:var(--d)}
+.sq.last{box-shadow:inset 0 0 0 99px #ffd23c70}
+.sq.sel{box-shadow:inset 0 0 0 99px #3f7dff80}
+.sq.dot::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#1b55cf90}
+.sq.dot.has::after{inset:3%;background:none;border:4px solid #1b55cf90}
+.sq.uns{box-shadow:inset 0 0 0 4px #ff9d00}
+.sq svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sq b{position:absolute;font-size:11px;line-height:1;color:#7d2f28;font-weight:600;pointer-events:none}.sq.dk b{color:#fbeee4}
+.sq b.f{right:2px;bottom:2px}.sq b.r{left:2px;top:2px}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.drag{z-index:5}
+</style>
+<header><div><h1>Schachtrainer</h1><button id="open">Screenshot öffnen</button></div></header>
+<input type="file" id="shot-file" accept="image/*" hidden>
+<main>
+<div id="boardwrap"><div id="bar" role="img" aria-label="Bewertung"><i></i></div><div id="board" aria-label="Schachbrett"></div></div>
+<div class="side">
+<style>
+#note{background:var(--soft);border-radius:12px;padding:12px;display:grid;gap:10px}
+#note p{margin:0}
+#note .pic{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;font-size:15px;line-height:1.4}
+#note button{background:var(--bg);font-size:15px;padding:8px 11px}#note .row{gap:6px}
+#note canvas{width:72px;height:72px;border-radius:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{background:none;border-radius:8px;padding:6px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lab{font-size:14px;color:var(--mut);margin:0 0 4px}
+#best h2{margin:0;font-size:32px;line-height:1.1}
+#best p{margin:4px 0 0}
+#meta{color:var(--mut);font-size:14px}
+.ln{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;width:100%;text-align:left;border-radius:0;background:none;border-top:1px solid var(--soft);padding:10px 0;font-weight:400}
+.ln strong{font-size:17px}.ln span{overflow-wrap:break-word}
+#risk{grid-template-columns:repeat(3,1fr)}#riskbox{margin-top:10px}
+.ln em{display:block;font-style:normal;font-size:14px;color:var(--act);font-weight:600}
+#elo{width:100%;height:44px;margin:0;accent-color:var(--act)}
+#fb{border-radius:12px;padding:12px;background:var(--red);color:#fff}
+#fb strong{font-size:19px}
+#pal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#pal button{padding:0;aspect-ratio:1;min-height:0;position:relative;background:var(--d)}
+#pal button svg{width:100%;height:100%;display:block}
+#pal [aria-pressed=true]{outline:3px solid var(--act);outline-offset:-1px}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--act)}
+#fen{width:100%;min-height:44px;font-size:16px;border:1px solid var(--mut);border-radius:10px;background:var(--bg);padding:8px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+summary::after{content:"+";margin-left:auto;font-size:22px}details[open] summary::after{content:"–"}
+.small{font-size:14px;color:var(--mut)}.small a{color:inherit}
+</style>
+<div id="note" hidden></div>
+<div id="play">
+  <div class="two">
+    <div><p class="lab">Ich spiele</p><div class="seg" id="me"><button data-v="w">Weiß</button><button data-v="b">Schwarz</button></div></div>
+    <div><p class="lab">Am Zug</p><div class="seg" id="turn"><button data-v="w">Weiß</button><button data-v="b">Schwarz</button></div></div>
+  </div>
+</div>
+<div id="stylebox">
+  <p class="lab">Vorschläge</p><div class="seg" id="style"><button data-v="n">Bester Zug</button><button data-v="a">Angriff</button></div>
+  <div id="riskbox" hidden><p class="lab">Risiko</p><div class="seg" id="risk"><button data-v="s">Sicher</button><button data-v="m">Mutig</button><button data-v="w">Wild</button></div></div>
+</div>
+<div id="oppbox">
+  <label class="ck"><input type="checkbox" id="opp"> Gegen Stockfish spielen, Elo einstellbar</label>
+  <div id="elobox" hidden><p class="lab"><label for="elo" id="elov"></label></p><input type="range" id="elo" min="1320" max="3190" step="10"></div>
+</div>
+<div id="fb" hidden role="status"></div>
+<section id="best" aria-live="polite"><h2 id="mv">Engine lädt</h2><p id="why">Stockfish wird einmalig geladen (7 MB).</p><p id="meta"></p></section>
+<div id="lines"></div>
+<div class="row" id="nav">
+  <button id="back" aria-label="Zug zurück">◀ Zurück</button><button id="fwd" aria-label="Zug vor">Vor ▶</button><button id="deep">Tiefer rechnen</button>
+</div>
+<label class="ck"><input type="checkbox" id="guess"> Erst selbst raten: Lösung verdecken, bis ich ziehe</label>
+<div id="edit" hidden>
+  <p class="lab">Figur wählen, dann aufs Feld tippen</p><div id="pal"></div>
+  <div class="row" id="cast" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:8px"><button class="go" id="done">Fertig, analysieren</button><button id="rot">Um 180° drehen</button><button id="clear">Brett leeren</button></div>
+</div>
+<details id="more"><summary>Stellung ändern oder einfügen</summary>
+  <div class="row"><button id="ed">Figuren korrigieren</button><button id="start">Grundstellung</button></div>
+  <p class="lab" style="margin-top:12px"><label for="fen">FEN der Stellung</label></p>
+  <input id="fen" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row" style="margin-top:8px"><button id="load">FEN laden</button><button id="copy">FEN kopieren</button></div>
+</details>
+<p class="small">Alles läuft auf deinem Gerät, dein Bild wird nirgends hochgeladen. Bitte nicht während laufender Partien gegen andere nutzen, das gilt überall als Betrug. Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 18 (GPLv3)</a>.</p>
+</div>
+</main>
+<style>
+#crop{position:fixed;inset:0;background:#1c1211;color:#fff;z-index:20;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));gap:10px}
+#crop p{margin:0}#stage{position:relative;overflow:hidden;touch-action:none}
+#stage canvas{position:absolute}
+#frame{position:absolute;border:2px solid #fff;box-shadow:0 0 0 999px #0009;cursor:move;background:linear-gradient(#ffffff80 0 0) 0 50%/100% 1px no-repeat,linear-gradient(#ffffff80 0 0) 50% 0/1px 100% no-repeat}
+#frame i{position:absolute;width:44px;height:44px;border-radius:50%}
+#frame i::after{content:"";position:absolute;inset:12px;border-radius:50%;background:#7fa8ff;border:2px solid #fff}
+#frame .a{left:-22px;top:-22px}#frame .z{right:-22px;bottom:-22px}
+#promo{position:fixed;inset:0;background:#0009;z-index:20;display:grid;place-items:center}
+#promo div{background:var(--bg);padding:12px;border-radius:14px;display:flex;gap:8px}
+#promo button{width:68px;height:68px;padding:4px;background:var(--d)}
+</style>
+<div id="crop" hidden role="dialog" aria-label="Brett auswählen"><p>Zieh den Rahmen genau um die 64 Felder.</p><div id="stage"><div id="frame"><i class="a"></i><i class="z"></i></div></div><div class="row"><button class="go" id="cropok">Brett lesen</button><button id="cropno">Abbrechen</button></div></div>
+<div id="promo" hidden role="dialog" aria-label="Umwandlung"><div></div></div>
+<script type="module" src="app.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
